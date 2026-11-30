@@ -1,0 +1,10 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          named_parameters: true
+          databases:
+            ledger: lib/core/database/ledger_database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/drift/

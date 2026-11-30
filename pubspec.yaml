@@ -1,0 +1,36 @@
+name: paisafold
+description: "An offline personal expense manager for INR."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.7
+  flutter: '>=3.47.8'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
+  flutter_bloc: ^9.1.2
+  get_it: ^7.7.0
+  intl: ^0.20.2
+  package_info_plus: ^8.3.1
+  uuid: ^4.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.17.1
+  drift_dev: ^2.35.3
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/fold.png
+    - assets/fonts/Manrope-OFL.txt
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf

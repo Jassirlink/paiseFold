@@ -1,0 +1,65 @@
+CREATE TABLE categories (
+  id TEXT NOT NULL PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('expense', 'income')),
+  name TEXT NOT NULL,
+  icon_key TEXT NOT NULL,
+  color_key TEXT NOT NULL,
+  sort_order INT NOT NULL CHECK (sort_order >= 0),
+  UNIQUE (id, kind)
+) STRICT AS CategoryRow;
+
+CREATE TABLE ledger_entries (
+  id TEXT NOT NULL PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('expense', 'income')),
+  category_id TEXT NOT NULL,
+  amount_minor INT NOT NULL CHECK (amount_minor BETWEEN 1 AND 9999999999),
+  date_key INT NOT NULL CHECK (
+    date_key BETWEEN 19000101 AND 99991231 AND
+    CAST(strftime('%Y%m%d', printf('%04d-%02d-%02d',
+      date_key / 10000, (date_key / 100) % 100, date_key % 100), '+0 days') AS INT) IS date_key
+  ),
+  note TEXT CHECK (length(note) <= 250),
+  payment_method TEXT CHECK (payment_method IN ('cash', 'upi', 'card', 'bank_transfer', 'other')),
+  created_at_utc INT NOT NULL,
+  updated_at_utc INT NOT NULL,
+  FOREIGN KEY (category_id, kind) REFERENCES categories (id, kind) ON DELETE RESTRICT ON UPDATE RESTRICT
+) STRICT AS EntryRow;
+
+CREATE INDEX entries_by_date ON ledger_entries (date_key DESC, created_at_utc DESC, id);
+CREATE INDEX entries_by_category ON ledger_entries (category_id, kind);
+
+CREATE TABLE app_preferences (
+  id INT NOT NULL PRIMARY KEY CHECK (id = 1),
+  theme TEXT NOT NULL CHECK (theme IN ('system', 'light', 'dark'))
+) STRICT AS PreferenceRow;
+
+historyRows(:kind AS TEXT OR NULL, :categoryId AS TEXT OR NULL, :search AS TEXT):
+SELECT e.** AS entry, c.** AS category
+FROM ledger_entries AS e
+JOIN categories AS c ON c.id = e.category_id AND c.kind = e.kind
+WHERE e.date_key >= :startKey AND e.date_key < :endKey
+  AND (:kind IS NULL OR e.kind = :kind)
+  AND (:categoryId IS NULL OR e.category_id = :categoryId)
+  AND (instr(lower(coalesce(e.note, '')), lower(:search)) > 0
+    OR instr(lower(c.name), lower(:search)) > 0)
+ORDER BY e.date_key DESC, e.created_at_utc DESC, e.id;
+
+monthRows(:startKey AS INT, :endKey AS INT):
+WITH totals AS (
+  SELECT coalesce(sum(amount_minor) FILTER (WHERE kind = 'income'), 0) AS income_minor,
+         coalesce(sum(amount_minor) FILTER (WHERE kind = 'expense'), 0) AS expense_minor
+  FROM ledger_entries
+  WHERE date_key >= :startKey AND date_key < :endKey
+), recent AS (
+  SELECT id
+  FROM ledger_entries
+  WHERE date_key >= :startKey AND date_key < :endKey
+  ORDER BY date_key DESC, created_at_utc DESC, id
+  LIMIT 5
+)
+SELECT totals.income_minor, totals.expense_minor, e.** AS entry, c.** AS category
+FROM totals
+LEFT JOIN recent ON 1
+LEFT JOIN ledger_entries AS e ON e.id = recent.id
+LEFT JOIN categories AS c ON c.id = e.category_id AND c.kind = e.kind
+ORDER BY e.date_key DESC, e.created_at_utc DESC, e.id;
